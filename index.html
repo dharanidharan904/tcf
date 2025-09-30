@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Namma Vandi — Smart Bus Routes</title>
+  <meta name="description" content="Find the best bus routes in Chennai">
+  <link rel="icon" href="logo.jpg" type="image/jpeg">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+
+  <style>
+    
+    :root{
+      --saffron: #ff6f00; /* saffron/orange */
+      --green:   #138808; /* Indian green */
+      --ashoka:  #0b57a4; /* blue accent (Ashoka Chakra-like) */
+      --bg:      #ffffff;
+      --text:    #222;
+      --muted:   #666;
+      --control-bg: rgba(255,255,255,0.95);
+      --glass-shadow: 0 6px 20px rgba(0,0,0,0.12);
+    }
+
+    /* Dark theme variables */
+    body.dark{
+      --bg: #0f1720;
+      --text: #e6eef8;
+      --muted: #9fb0c8;
+      --control-bg: rgba(10,15,20,0.75);
+    }
+
+    html,body{height:100%;margin:0;font-family:Inter, "Segoe UI", Roboto, Arial, sans-serif;background:var(--bg);color:var(--text);}
+    #app{
+      height:100vh;
+      display:flex;
+      flex-direction:column;
+    }
+
+    /* Top bar with logo + title */
+    .topbar{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      padding:10px 16px;
+      background:linear-gradient(90deg, rgba(255,111,0,0.03), rgba(19,136,8,0.03));
+      border-bottom: 1px solid rgba(0,0,0,0.04);
+      justify-content: space-between;
+    }
+    
+    .logo{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      size: 20dp;
+    }
+    
+    .logo img{
+      height:32px;
+      width:auto;
+    }
+    
+    .logo h1{
+      margin:0;
+      font-size:1.25rem;
+      font-weight:500;
+      color:var(--text);
+    }
+
+    /* Controls panel */
+    .controls{
+      background:var(--control-bg);
+      backdrop-filter:blur(10px);
+      border-radius:12px;
+      padding:16px;
+      box-shadow:var(--glass-shadow);
+      position:fixed;
+      top:80px;
+      left:16px;
+      z-index:1000;
+      min-width:280px;
+      background-image: url(image/img.jpg);
+      background-repeat: no-repeat;
+      
+    }
+
+    .filter-section {
+      margin-bottom: 15px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .filter-section label {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    .route-section {
+      margin-top: 15px;
+    }
+
+    .controls select{
+      width:100%;
+      margin-bottom:10px;
+      padding:8px;
+      border-radius:6px;
+      border:1px solid #ddd;
+      background:var(--bg);
+      color:var(--text);
+    }
+
+    /* Custom marker styles */
+    .station-marker {
+      background-color: #e44d26;
+      border-radius: 50%;
+      border: 2px solid white;
+    }
+
+    .stop-marker {
+      background-color: #4a9eff;
+      border-radius: 50%;
+      border: 2px solid white;
+    }
+
+    .govt-marker {
+      background-color: #2ecc71;
+      border-radius: 50%;
+      border: 2px solid white;
+    }
+
+    .controls button{
+      width:100%;
+      padding:10px;
+      border:none;
+      border-radius:6px;
+      background:linear-gradient(90deg, var(--saffron), var(--ashoka));
+      color:white;
+      font-weight:500;
+      cursor:pointer;
+      transition:opacity 0.2s;
+    }
+
+    .controls button:hover{
+      opacity:0.9;
+    }
+
+    .controls button:disabled{
+      opacity:0.6;
+      cursor:not-allowed;
+    }
+
+    /* Bus Details Panel */
+    #busDetailsPanel {
+      display: none;
+      position: fixed;
+      top: 80px;
+      right: 16px;
+      background: var(--control-bg);
+      backdrop-filter: blur(10px);
+      border-radius: 12px;
+      width: 320px;
+      max-height: calc(100vh - 100px);
+      overflow-y: auto;
+      box-shadow: var(--glass-shadow);
+      z-index: 1000;
+    }
+
+    .panel-header {
+      padding: 16px;
+      border-bottom: 1px solid rgba(0,0,0,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .panel-header h3 {
+      margin: 0;
+      color: var(--text);
+    }
+
+    .close-btn {
+      cursor: pointer;
+      font-size: 1.5rem;
+      color: var(--muted);
+    }
+
+    .panel-content {
+      padding: 16px;
+    }
+
+    /* Admin Panel */
+    #adminPanel {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: var(--control-bg);
+      backdrop-filter: blur(10px);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: var(--glass-shadow);
+      z-index: 2000;
+      width: 90%;
+      max-width: 800px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background-color: ghostwhite;
+    }
+
+    .admin-form {
+      margin-top: 20px;
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+    }
+
+    .form-group {
+      margin-bottom: 15px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--text);
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+      background: var(--bg);
+    }
+
+    .admin-table th,
+    .admin-table td {
+      padding: 12px;
+      border: 1px solid #ddd;
+      text-align: left;
+    }
+
+    /* Route details */
+    .route-details h3 {
+      margin: 0 0 12px 0;
+      color: var(--text);
+    }
+
+    .facilities-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .facility-tag {
+      background: var(--ashoka);
+      color: white;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+    }
+
+    /* Dark mode toggle */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 50px;
+      height: 26px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #ccc;
+      transition: .4s;
+      border-radius: 34px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 4px;
+      bottom: 4px;
+      background-color: white;
+      transition: .4s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background: linear-gradient(90deg,var(--saffron),var(--ashoka));
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(24px);
+    }
+
+    /* Map */
+    #map{
+      flex:1;
+      background:#f5f5f5;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Top Bar -->
+    <div class="topbar">
+      <div class="logo">
+        <img src="image/logo.jpg" alt="Namma Vandi Logo">
+        <h1>Namma Vandi</h1>
+      </div>
+      <div class="actions">
+        
+        <button id="adminBtn">Admin</button>
+      </div>
+    </div>
+
+    <!-- Map Container -->
+    <div id="map"></div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <div class="filter-section">
+        <label><h3>Location :</h3></label>
+      </div>
+      
+      <div class="route-section">
+        <select id="fromSelect">
+          <option value="">Select source</option>
+        </select>
+        <select id="toSelect">
+          <option value="">Select destination</option>
+        </select>
+        <button id="showBusBtn">Show Route</button>
+      </div>
+    </div>
+
+    <!-- Bus Details Panel -->
+    
+
+    <!-- Admin Sign-In Modal -->
+    <div id="adminSignInModal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.3); z-index:3000; justify-content:center; align-items:center;">
+      <div style="background:var(--control-bg); border-radius:12px; padding:32px; box-shadow:var(--glass-shadow); max-width:350px; margin:auto;">
+        <h2 style="margin-top:0;">Admin Sign-In</h2>
+        <div class="form-group">
+          <label for="adminIdInput">Enter Admin ID Number:</label>
+          <input type="number" id="adminIdInput" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ddd;">
+        </div>
+        <button id="adminSignInBtn" style="width:100%; padding:10px; border:none; border-radius:6px; background:linear-gradient(90deg, var(--saffron), var(--ashoka)); color:white; font-weight:500; cursor:pointer;">Sign In</button>
+        <div id="adminSignInError" style="color:red; margin-top:10px; display:none;"></div>
+      </div>
+    </div>
+
+    <!-- Admin Panel -->
+    <div id="adminPanel">
+      <div class="panel-header">
+        <h2>Manage Bus Routes</h2>
+        <span class="close-btn">&times;</span>
+      </div>
+      <div class="admin-form">
+        <div class="form-group">
+          <label>Bus Number:</label>
+          <input type="text" id="adminBusNumber">
+        </div>
+        <div class="form-group">
+          <label>From Location:</label>
+          <select id="adminFromSelect" class="location-select"></select>
+        </div>
+        <div class="form-group">
+          <label>To Location:</label>
+          <select id="adminToSelect" class="location-select"></select>
+        </div>
+        <div class="form-group">
+          <label>Bus Type:</label>
+          <select id="adminBusType">
+            <option value="Standard">Standard</option>
+            <option value="Deluxe">Deluxe</option>
+            <option value="AC">AC</option>
+            <option value="Sleeper">Sleeper</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Service Type:</label>
+          <select id="adminServiceType">
+            <option value="govt">Government</option>
+            <option value="private">Private</option>
+            <option value="others">Others</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Departure Time:</label>
+          <input type="time" id="adminDeparture">
+        </div>
+        <div class="form-group">
+          <label>Arrival Time:</label>
+          <input type="time" id="adminArrival">
+        </div>
+        <div class="form-group">
+          <label>Fare (₹):</label>
+          <input type="number" id="adminFare">
+        </div>
+        <div class="form-group">
+          <label>Facilities:</label>
+          <input type="text" id="adminFacilities" placeholder="AC, WiFi, USB Charging">
+        </div>
+        <button onclick="BusRouteApp.saveRoute()">Save Route</button>
+      </div>
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Bus Number</th>
+            <th>From</th>
+            <th>To</th>
+            <th>Bus Type</th>
+            <th>Departure</th>
+            <th>Arrival</th>
+            <th>Fare</th>
+            <th>Facilities</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Application Script -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+  <script>
+    // Bus Route Application Module
+    const BusRouteApp = (function() {
+  // ===== Admin Auth =====
+  const ADMIN_IDS = [12345, 67890, 11111, 22222]; // Add more default admin IDs here
+  let isAdminSignedIn = false;
+      // ===== State =====
+      const state = {
+        initialized: false,
+        map: null,
+        routeControl: null,
+        markersLayer: null,
+        routeLayer: null,
+        busStops: [],
+        routes: [],
+        darkMode: false,
+        adminPanelVisible: false
+      };
+
+      // ===== Persistence Helpers =====
+      function saveRoutesToStorage() {
+        try {
+          localStorage.setItem('busRoutes', JSON.stringify(state.routes));
+        } catch (e) {
+          console.error('Failed to save routes:', e);
+        }
+      }
+
+      function loadRoutesFromStorage() {
+        try {
+          const data = localStorage.getItem('busRoutes');
+          if (data) {
+            state.routes = JSON.parse(data);
+          }
+        } catch (e) {
+          console.error('Failed to load routes:', e);
+        }
+      }
+
+      // ===== Constants =====
+      const defaultBusStops = [
+        // Karur and Surrounding Districts
+        { id:'karur', name: 'Karur New Bus Stand', lat:10.9600, lon:78.0766, district:'Karur', type:'govt' },
+        { id:'velayuthampalayam', name: 'Velayuthampalayam Bus Stop', lat:10.9731, lon:77.9547, district:'Karur', type:'stop' },
+        { id:'manavasi', name: 'Manavasi Bus Stop', lat:10.9847, lon:78.2027, district:'Karur', type:'stop' },
+        { id:'pugalur', name: 'Pugalur Bus Station', lat:11.0222, lon:77.9997, district:'Karur', type:'station' },
+        { id:'aravakurichi', name: 'Aravakurichi Bus Station', lat:10.8944, lon:78.0964, district:'Karur', type:'station' },
+        
+        // Namakkal District
+        { id:'namakkal', name: 'Namakkal Bus Stand', lat:11.2189, lon:78.1749, district:'Namakkal', type:'govt' },
+        { id:'paramathi_velur', name: 'Paramathi Velur Bus Station', lat:11.1489, lon:78.0149, district:'Namakkal', type:'station' },
+        
+        // Salem District
+        { id:'salem', name: 'Salem Central Bus Stand', lat:11.6643, lon:78.1460, district:'Salem', type:'govt' },
+        { id:'edappadi', name: 'Edappadi Bus Station', lat:11.5662, lon:77.8396, district:'Salem', type:'station' },
+        
+        // Erode District
+        { id:'erode', name: 'Erode Central Bus Terminal', lat:11.3410, lon:77.7172, district:'Erode', type:'govt' },
+        { id:'kodumudi', name: 'Kodumudi Bus Station', lat:11.0657, lon:77.8866, district:'Erode', type:'station' },
+        
+        // Dindigul District
+        { id:'dindigul', name: 'Dindigul Central Bus Stand', lat:10.3624, lon:77.9695, district:'Dindigul', type:'govt' },
+        { id:'oddanchatram', name: 'Oddanchatram Bus Station', lat:10.4556, lon:77.7514, district:'Dindigul', type:'station' },
+        
+        // Trichy District
+        { id:'trichy', name: 'Trichy Central Bus Stand', lat:10.7905, lon:78.7047, district:'Trichy', type:'govt' },
+        { id:'musiri', name: 'Musiri Bus Station', lat:10.9531, lon:78.4520, district:'Trichy', type:'station' },
+
+        // Chennai Region
+        { id:'chennai_central', name: 'Chennai CMBT', lat:13.0827, lon:80.2707, district:'Chennai', type:'govt' },
+        { id:'tambaram', name: 'Tambaram Bus Terminus', lat:12.9246, lon:80.1169, district:'Chengalpattu' },
+        { id:'chengalpattu', name: 'Chengalpattu Bus Stand', lat:12.6922, lon:79.9684, district:'Chengalpattu' },
+        { id:'kanchipuram', name: 'Kanchipuram Bus Stand', lat:12.8338, lon:79.7000, district:'Kanchipuram' },
+        { id:'tiruvallur', name: 'Tiruvallur Bus Stand', lat:13.1252, lon:79.9089, district:'Tiruvallur' },
+        
+        // Coimbatore Region
+        { id:'coimbatore', name: 'Coimbatore Mofussil Bus Terminus', lat:11.0168, lon:76.9558, district:'Coimbatore' },
+        { id:'tiruppur', name: 'Tiruppur New Bus Stand', lat:11.1085, lon:77.3411, district:'Tiruppur' },
+        { id:'pollachi', name: 'Pollachi Bus Stand', lat:10.6427, lon:77.0086, district:'Coimbatore' },
+        { id:'mettupalayam', name: 'Mettupalayam Bus Stand', lat:11.2997, lon:76.9389, district:'Coimbatore' },
+        { id:'udumalaipettai', name: 'Udumalaipettai Bus Stand', lat:10.5881, lon:77.2478, district:'Tiruppur' },
+        
+        // Madurai Region
+        { id:'madurai', name: 'Madurai Mattuthavani Bus Stand', lat:9.9252, lon:78.1198, district:'Madurai' },
+        { id:'theni', name: 'Theni Bus Stand', lat:10.0104, lon:77.4768, district:'Theni' },
+        { id:'dindigul', name: 'Dindigul Bus Stand', lat:10.3626, lon:77.9667, district:'Dindigul' },
+        { id:'sivaganga', name: 'Sivaganga Bus Stand', lat:9.8667, lon:78.4833, district:'Sivaganga' },
+        { id:'ramanathapuram', name: 'Ramanathapuram Bus Stand', lat:9.3833, lon:78.8333, district:'Ramanathapuram' },
+        
+        // Trichy Region
+        { id:'trichy', name: 'Trichy Central Bus Stand', lat:10.7905, lon:78.7047, district:'Trichy' },
+        { id:'thanjavur', name: 'Thanjavur New Bus Stand', lat:10.7867, lon:79.1378, district:'Thanjavur' },
+        { id:'pudukkottai', name: 'Pudukkottai Bus Stand', lat:10.3833, lon:78.8000, district:'Pudukkottai' },
+        { id:'karaikudi', name: 'Karaikudi Bus Stand', lat:10.0667, lon:78.7833, district:'Sivaganga' }
+      ];
+
+      // ===== Map Initialization =====
+      const lightTiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap contributors'
+      });
+      
+      const darkTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© CartoDB Dark Matter'
+      });
+
+      // ===== Helper Functions =====
+      function showLoading(button, text = 'Loading...') {
+        if (!button) return () => {};
+        const originalText = button.textContent;
+        button.disabled = true;
+        button.textContent = text;
+        return () => {
+          button.disabled = false;
+          button.textContent = originalText;
+        };
+      }
+
+      function calculateDuration(startTime, endTime) {
+        try {
+          const [startHour, startMin] = startTime.split(':').map(Number);
+          const [endHour, endMin] = endTime.split(':').map(Number);
+          
+          let hourDiff = endHour - startHour;
+          let minDiff = endMin - startMin;
+          
+          if (minDiff < 0) {
+            hourDiff--;
+            minDiff += 60;
+          }
+          
+          if (hourDiff < 0) hourDiff += 24;
+          
+          return hourDiff * 60 + minDiff;
+        } catch (error) {
+          console.error('Error calculating duration:', error);
+          return 0;
+        }
+      }
+
+      // ===== Map Functions =====
+      function createCustomMarker(type) {
+        const markerClasses = {
+          'govt': 'govt-marker',
+          'station': 'station-marker',
+          'stop': 'stop-marker'
+        };
+        
+        return L.divIcon({
+          className: markerClasses[type] || 'stop-marker',
+          html: '',
+          iconSize: [12, 12]
+        });
+      }
+
+      function renderMarkers(filtered = false) {
+        try {
+          state.markersLayer.clearLayers();
+          
+          // Get filter values
+          const districtFilter = document.getElementById('districtFilter').value;
+          const busTypeFilter = document.getElementById('busTypeFilter').value;
+          
+          // Filter bus stops based on current filters
+          const filteredStops = state.busStops.filter(stop => {
+            if (districtFilter && stop.district !== districtFilter) return false;
+            if (busTypeFilter && stop.type !== busTypeFilter) return false;
+            return true;
+          });
+          
+          filteredStops.forEach(s => {
+            const marker = L.marker([s.lat, s.lon], { 
+              icon: createCustomMarker(s.type),
+              title: s.name 
+            }).addTo(state.markersLayer);
+            
+            marker.bindPopup(`
+              <b>${s.name}</b><br>
+              District: ${s.district}<br>
+              Type: ${s.type || 'Regular Stop'}
+            `);
+          });
+        } catch (error) {
+          console.error('Error rendering markers:', error);
+        }
+      }
+
+      // ===== UI Functions =====
+      function populateSelects() {
+        try {
+          // Get all select elements
+          const fromSelect = document.getElementById('fromSelect');
+          const toSelect = document.getElementById('toSelect');
+          const districtFilter = document.getElementById('districtFilter');
+          const adminFromSelect = document.getElementById('adminFromSelect');
+          const adminToSelect = document.getElementById('adminToSelect');
+          
+          if (!fromSelect || !toSelect) return;
+          
+          // Create location options
+          const options = state.busStops.map(s => 
+            `<option value="${s.id}">${s.name}</option>`
+          ).join('');
+          
+          // Create district options (unique districts)
+          const districts = [...new Set(state.busStops.map(s => s.district))].sort();
+          const districtOptions = districts.map(d => 
+            `<option value="${d}">${d}</option>`
+          ).join('');
+          
+          // Populate route selects
+          fromSelect.innerHTML = `<option value="">Select source</option>${options}`;
+          toSelect.innerHTML = `<option value="">Select destination</option>${options}`;
+          
+          // Populate district filter
+          if (districtFilter) {
+            districtFilter.innerHTML = `<option value="">All Districts</option>${districtOptions}`;
+          }
+          
+          // Populate admin panel selects
+          if (adminFromSelect && adminToSelect) {
+            adminFromSelect.innerHTML = `<option value="">Select source</option>${options}`;
+            adminToSelect.innerHTML = `<option value="">Select destination</option>${options}`;
+          }
+        } catch (error) {
+          console.error('Error populating selects:', error);
+        }
+      }
+
+      // ===== Route Functions =====
+      function findRoute() {
+        return new Promise(async (resolve, reject) => {
+          try {
+            const fromId = document.getElementById('fromSelect').value;
+            const toId = document.getElementById('toSelect').value;
+            const showBusBtn = document.getElementById('showBusBtn');
+            
+            if (!fromId || !toId) {
+              alert('Please select both source and destination');
+              resolve();
+              return;
+            }
+
+            const hideLoading = showLoading(showBusBtn, 'Finding route...');
+            
+            const start = state.busStops.find(s => s.id === fromId);
+            const end = state.busStops.find(s => s.id === toId);
+            
+            if (!start || !end) {
+              alert('Invalid bus stops selected');
+              hideLoading();
+              resolve();
+              return;
+            }
+
+            // Clear existing route
+            if (state.routeControl) {
+              state.routeControl.remove();
+            }
+
+            // Create new route control with draggable waypoints
+            state.routeControl = L.Routing.control({
+              waypoints: [
+                L.latLng(start.lat, start.lon),
+                L.latLng(end.lat, end.lon)
+              ],
+              router: L.Routing.osrmv1({
+                serviceUrl: 'https://router.project-osrm.org/route/v1'
+              }),
+              lineOptions: {
+                styles: [{color: '#0b57a4', opacity: 0.8, weight: 6}]
+              },
+              addWaypoints: true,
+              draggableWaypoints: true,
+              fitSelectedRoutes: true,
+              showAlternatives: true
+            }).addTo(state.map);
+
+            // Handle route success
+            state.routeControl.on('routesfound', function(e) {
+              const routes = e.routes;
+              const duration = Math.round(routes[0].summary.totalTime / 60);
+              hideLoading();
+              
+              // Find matching buses
+              const matchingBuses = state.routes.filter(r => 
+                r.from === fromId && r.to === toId
+              );
+
+              // Show route info
+              updateRouteInfo(fromId, toId, duration, matchingBuses);
+            });
+
+            // Handle route errors  
+            state.routeControl.on('routingerror', function() {
+              hideLoading();
+              alert('Could not calculate route. Please try again.');
+            });
+
+            resolve();
+          } catch (error) {
+            console.error('Route error:', error);
+            hideLoading();
+            alert('An error occurred while finding the route.');
+            reject(error);
+          }
+        });
+      }
+
+      function updateRouteInfo(fromId, toId, duration, buses) {
+        try {
+          const fromStop = state.busStops.find(s => s.id === fromId);
+          const toStop = state.busStops.find(s => s.id === toId);
+          
+          if (!fromStop || !toStop) return;
+
+          const content = `
+            <div class="route-details">
+              <h3>${fromStop.name} → ${toStop.name}</h3>
+              <p>Estimated travel time: ${duration} minutes</p>
+              <table style="width:100%; border-collapse:collapse;">
+                <thead>
+                  <tr>
+                    <th style="text-align:left; padding:8px;">Bus</th>
+                    <th style="text-align:left; padding:8px;">Type</th>
+                    <th style="text-align:left; padding:8px;">Time</th>
+                    <th style="text-align:left; padding:8px;">Fare</th>
+                    <th style="text-align:left; padding:8px;">Facilities</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${buses.map(bus => `
+                    <tr>
+                      <td style="padding:8px; border-bottom:1px solid #eee;">
+                        ${bus.busNumber}
+                      </td>
+                      <td style="padding:8px; border-bottom:1px solid #eee;">
+                        ${bus.busType || 'Standard'}
+                      </td>
+                      <td style="padding:8px; border-bottom:1px solid #eee;">
+                        ${bus.departure} - ${bus.arrival}<br>
+                        <small>${calculateDuration(bus.departure, bus.arrival)} mins</small>
+                      </td>
+                      <td style="padding:8px; border-bottom:1px solid #eee;">
+                        ₹${bus.fare || '---'}
+                      </td>
+                      <td style="padding:8px; border-bottom:1px solid #eee;">
+                        ${bus.facilities ? `
+                          <div class="facilities-list">
+                            ${bus.facilities.split(',').map(f => 
+                              `<span class="facility-tag">${f.trim()}</span>`
+                            ).join('')}
+                          </div>
+                        ` : '---'}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+
+          // Show popup at route midpoint
+          const waypoints = state.routeControl.getWaypoints();
+          const midPoint = L.latLng(
+            (waypoints[0].latLng.lat + waypoints[1].latLng.lat) / 2,
+            (waypoints[0].latLng.lng + waypoints[1].latLng.lng) / 2
+          );
+
+          L.popup()
+            .setLatLng(midPoint)
+            .setContent(content)
+            .openOn(state.map);
+
+          // Also update the bus details panel
+          document.getElementById('busDetailsPanel').style.display = 'block';
+          document.querySelector('#busDetailsPanel .panel-content').innerHTML = content;
+        } catch (error) {
+          console.error('Error updating route info:', error);
+        }
+      }
+
+      // ===== Admin Panel Functions =====
+      function toggleAdminPanel() {
+        if (!isAdminSignedIn) {
+          showAdminSignInModal();
+          return;
+        }
+        state.adminPanelVisible = !state.adminPanelVisible;
+        document.getElementById('adminPanel').style.display = state.adminPanelVisible ? 'block' : 'none';
+        if (state.adminPanelVisible) {
+          populateAdminTable();
+        }
+      }
+
+      function showAdminSignInModal() {
+        const modal = document.getElementById('adminSignInModal');
+        modal.style.display = 'flex';
+        document.getElementById('adminIdInput').value = '';
+        document.getElementById('adminSignInError').style.display = 'none';
+      }
+
+      function hideAdminSignInModal() {
+        document.getElementById('adminSignInModal').style.display = 'none';
+      }
+
+      function populateAdminTable() {
+        try {
+          const tbody = document.querySelector('#adminPanel table tbody');
+          if (!tbody) return;
+
+          tbody.innerHTML = state.routes.map((route, i) => `
+            <tr>
+              <td>${route.busNumber}</td>
+              <td>${route.from}</td>
+              <td>${route.to}</td>
+              <td>${route.busType || 'Standard'}</td>
+              <td>${route.departure}</td>
+              <td>${route.arrival}</td>
+              <td>₹${route.fare || '---'}</td>
+              <td>${route.facilities || '---'}</td>
+              <td>
+                <button onclick="BusRouteApp.editRoute(${i})">Edit</button>
+                <button onclick="BusRouteApp.deleteRoute(${i})">Delete</button>
+              </td>
+            </tr>
+          `).join('');
+        } catch (error) {
+          console.error('Error populating admin table:', error);
+        }
+      }
+
+      function saveRoute() {
+        try {
+          const busNumber = document.getElementById('adminBusNumber').value;
+          const busType = document.getElementById('adminBusType').value;
+          const departure = document.getElementById('adminDeparture').value;
+          const arrival = document.getElementById('adminArrival').value;
+          const fare = document.getElementById('adminFare').value;
+          const facilities = document.getElementById('adminFacilities').value;
+          const fromId = document.getElementById('fromSelect').value;
+          const toId = document.getElementById('toSelect').value;
+
+          if (!busNumber || !fromId || !toId || !departure || !arrival) {
+            alert('Please fill in all required fields');
+            return;
+          }
+
+          const route = {
+            busNumber,
+            from: fromId,
+            to: toId,
+            busType,
+            departure,
+            arrival,
+            fare: parseInt(fare, 10) || 0,
+            facilities
+          };
+
+          state.routes.push(route);
+          saveRoutesToStorage();
+          populateAdminTable();
+
+          // Clear form
+          document.getElementById('adminBusNumber').value = '';
+          document.getElementById('adminBusType').value = 'Standard';
+          document.getElementById('adminDeparture').value = '';
+          document.getElementById('adminArrival').value = '';
+          document.getElementById('adminFare').value = '';
+          document.getElementById('adminFacilities').value = '';
+
+          alert('Route added successfully!');
+        } catch (error) {
+          console.error('Error saving route:', error);
+          alert('Failed to save route');
+        }
+      }
+
+      function editRoute(index) {
+        try {
+          const route = state.routes[index];
+          if (!route) return;
+
+          document.getElementById('adminBusNumber').value = route.busNumber;
+          document.getElementById('adminBusType').value = route.busType || 'Standard';
+          document.getElementById('adminDeparture').value = route.departure;
+          document.getElementById('adminArrival').value = route.arrival;
+          document.getElementById('adminFare').value = route.fare || '';
+          document.getElementById('adminFacilities').value = route.facilities || '';
+          document.getElementById('fromSelect').value = route.from;
+          document.getElementById('toSelect').value = route.to;
+
+          // Remove the old route
+          state.routes.splice(index, 1);
+          saveRoutesToStorage();
+          populateAdminTable();
+        } catch (error) {
+          console.error('Error editing route:', error);
+        }
+      }
+
+      function deleteRoute(index) {
+        try {
+          if (confirm('Are you sure you want to delete this route?')) {
+            state.routes.splice(index, 1);
+            saveRoutesToStorage();
+            populateAdminTable();
+          }
+        } catch (error) {
+          console.error('Error deleting route:', error);
+        }
+      }
+
+      // ===== Event Listeners =====
+      function setupEventListeners() {
+        try {
+          // Dark mode toggle
+          const themeToggle = document.getElementById('themeToggle');
+          if (themeToggle) {
+            themeToggle.addEventListener('change', function() {
+              document.body.classList.toggle('dark');
+              state.darkMode = !state.darkMode;
+              state.map.removeLayer(state.darkMode ? lightTiles : darkTiles);
+              state.map.addLayer(state.darkMode ? darkTiles : lightTiles);
+            });
+          }
+
+          // Filter change handlers
+          const districtFilter = document.getElementById('districtFilter');
+          const busTypeFilter = document.getElementById('busTypeFilter');
+
+          if (districtFilter) {
+            districtFilter.addEventListener('change', function() {
+              renderMarkers(true);
+            });
+          }
+
+          if (busTypeFilter) {
+            busTypeFilter.addEventListener('change', function() {
+              renderMarkers(true);
+            });
+          }
+
+          // Button click handlers
+          const showBusBtn = document.getElementById('showBusBtn');
+          if (showBusBtn) {
+            showBusBtn.addEventListener('click', findRoute);
+          }
+
+          const adminBtn = document.getElementById('adminBtn');
+          if (adminBtn) {
+            adminBtn.addEventListener('click', toggleAdminPanel);
+          }
+
+          // Admin sign-in button
+          const adminSignInBtn = document.getElementById('adminSignInBtn');
+          if (adminSignInBtn) {
+            adminSignInBtn.addEventListener('click', function() {
+              const idInput = document.getElementById('adminIdInput').value;
+              const errorDiv = document.getElementById('adminSignInError');
+              if (ADMIN_IDS.includes(parseInt(idInput, 10))) {
+                isAdminSignedIn = true;
+                hideAdminSignInModal();
+                toggleAdminPanel();
+              } else {
+                errorDiv.textContent = 'Invalid Admin ID number.';
+                errorDiv.style.display = 'block';
+              }
+            });
+          }
+
+          // Close buttons for panels
+          document.querySelectorAll('.close-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+              const panel = this.closest('#adminPanel, #busDetailsPanel');
+              if (panel) {
+                panel.style.display = 'none';
+                if (panel.id === 'adminPanel') {
+                  state.adminPanelVisible = false;
+                }
+              }
+            });
+          });
+        } catch (error) {
+          console.error('Error setting up event listeners:', error);
+        }
+      }
+
+      // ===== Initialization =====
+      function init() {
+        try {
+          // Create map
+          state.map = L.map('map', {
+            center: [13.0827, 80.2707], // Chennai
+            zoom: 11,
+            layers: [lightTiles]
+          });
+
+          state.markersLayer = L.layerGroup().addTo(state.map);
+          state.routeLayer = L.layerGroup().addTo(state.map);
+
+          // Load default bus stops
+          state.busStops = [...defaultBusStops];
+
+          // Load routes from localStorage
+          loadRoutesFromStorage();
+
+          // Set up everything else
+          setupEventListeners();
+          renderMarkers();
+          populateSelects();
+
+          state.initialized = true;
+          return true;
+        } catch (error) {
+          console.error('Error initializing application:', error);
+          return false;
+        }
+      }
+
+      // Return public interface
+      return {
+        init,
+        findRoute,
+        toggleAdminPanel,
+        saveRoute,
+        editRoute,
+        deleteRoute,
+        closeBusDetails: () => {
+          document.getElementById('busDetailsPanel').style.display = 'none';
+        }
+      };
+    })();
+
+    // Initialize when ready
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        if (BusRouteApp.init()) {
+          console.log('Application initialized successfully');
+        }
+      } catch (error) {
+        console.error('Failed to initialize application:', error);
+      }
+    });
+  </script>
+</body>
+</html>
